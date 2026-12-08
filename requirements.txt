@@ -1,0 +1,8 @@
+pyserial
+pycaw
+comtypes
+psutil
+soco
+pyyaml
+pystray
+pillow
