@@ -1,0 +1,16 @@
+serial:
+  port: COM5
+  baud_rate: 115200
+
+noise_threshold: 0.015
+invert_sliders: false
+
+sliders:
+  0: master
+  1: chrome.exe
+  2: spotify.exe
+  3: system
+
+sonos:
+  room: Wohnzimmer
+  max_volume: 80
