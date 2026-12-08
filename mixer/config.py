@@ -32,18 +32,18 @@ def load_config(path: Path) -> Config:
         with path.open(encoding="utf-8") as f:
             data = yaml.safe_load(f)
     except yaml.YAMLError as e:
-        raise ConfigError(f"{path.name} is not a valid YAML file.\n {e}")
+        raise ConfigError(f"{path.name} is not a valid YAML file.\n {e}") from e
 
     if not isinstance(data, dict):
         raise ConfigError(f"{path.name} is empty or has no valid format.")
 
     noise = data.get("noise_threshold", 0.015)
     if isinstance(noise, bool) or not isinstance(noise, (int, float)) or not 0 <= noise < 1:
-        raise ConfigError(f"noise_threshold must be between 0 and 1.")
+        raise ConfigError("noise_threshold must be between 0 and 1.")
 
     invert = data.get("invert_sliders", False)
     if not isinstance(invert, bool):
-        raise ConfigError(f"invert_sliders must be True or False.")
+        raise ConfigError("invert_sliders must be True or False.")
 
     return Config(
         serial=_parse_serial(data.get("serial")),
@@ -56,7 +56,7 @@ def load_config(path: Path) -> Config:
 
 def _parse_serial(raw) -> SerialConfig:
     if not isinstance(raw, dict):
-        raise ConfigError(f"Serial part is missing or in the wrong format.")
+        raise ConfigError("Serial part is missing or in the wrong format.")
 
     port = raw.get("port")
     if not isinstance(port, str) or not port.strip():

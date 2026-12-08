@@ -1,14 +1,8 @@
-from ctypes import POINTER, cast
-
 import psutil
-from comtypes import CLSCTX_ALL
-from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, IAudioMeterInformation
+from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
 
 
 class WindowsAudio:
-    def __init__(self):
-        pass
-
     def set_master(self, value: float) -> None:
         device = AudioUtilities.GetSpeakers()
         master = device.EndpointVolume
@@ -38,7 +32,10 @@ class WindowsAudio:
     def is_app_playing(self, process_name: str) -> bool:
         sessions = AudioUtilities.GetAllSessions()
         for session in sessions:
-            if self._get_session_name(session) == process_name.lower() and session._ctl.QueryInterface(IAudioMeterInformation).GetPeakValue() > 0.001:
+            if self._get_session_name(session) != process_name.lower():
+                continue
+            peak = session._ctl.QueryInterface(IAudioMeterInformation).GetPeakValue()
+            if peak > 0.001:
                 return True
         return False
 
@@ -47,8 +44,7 @@ class WindowsAudio:
             return None
         try:
             return session.Process.name().lower()
-        except psutil.Error as e:
-            print(f"Process '{e}' not found.")
+        except psutil.Error:
             return None
 
 

@@ -1,5 +1,8 @@
 from mixer.sonos import SonosController
 from mixer.windows_audio import WindowsAudio
+import logging
+
+log = logging.getLogger(__name__)
 
 GLOBAL_TARGETS = {"master", "mic", "system"}
 
@@ -27,7 +30,7 @@ class Router:
             try:
                 self._apply_target(target, value, moved)
             except Exception as e:
-                print(f"Slider {index} -> {target}: Error ({e!r})")
+                log.warning("Slider %d -> %s: error (%r)", index, target, e)
 
     def _apply_target(self, target: str, value: float, moved: bool) -> None:
         if target in GLOBAL_TARGETS:

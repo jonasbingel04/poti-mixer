@@ -1,5 +1,12 @@
+import logging
 import time
+
 import serial
+
+log = logging.getLogger(__name__)
+
+MAX_VALUE = 1023
+
 
 def parse_line(raw: bytes, expected_count: int | None = None) -> list[int] | None:
     raw = raw.strip()
@@ -14,54 +21,61 @@ def parse_line(raw: bytes, expected_count: int | None = None) -> list[int] | Non
     for part in parts:
         if not part.isdigit():
             return None
-        x = int(part)
-        if x > 1023:
+        value = int(part)
+        if value > MAX_VALUE:
             return None
-        output.append(x)
+        output.append(value)
     return output
 
+
 class SerialReader:
-    def __init__(self, port: str, baudrate: int, expected_count: int | None = None, timeout: float = 1.0, retry_interval: float = 2.0) :
+    def __init__(self, port: str, baudrate: int,
+                 expected_count: int | None = None,
+                 timeout: float = 1.0,
+                 retry_interval: float = 2.0):
         self.port = port
         self.baudrate = baudrate
         self.expected_count = expected_count
         self.timeout = timeout
         self.retry_interval = retry_interval
-        self.connection = None
+        self.conn: serial.Serial | None = None
         self._running = True
+        self._next_retry = 0.0
+        self._failing = False
 
     @property
     def connected(self) -> bool:
-        return self.connection is not None
+        return self.conn is not None
 
     def connect(self) -> bool:
         try:
-            self.connection = serial.Serial(self.port, self.baudrate, timeout=self.timeout)
+            self.conn = serial.Serial(self.port, self.baudrate, timeout=self.timeout)
         except serial.SerialException as e:
-            print(f"Connection to {self.port} failed: {e}")
-            self.connection = None
+            self.conn = None
+            if not self._failing:
+                log.warning("Could not connect to %s: %s – retrying", self.port, e)
+                self._failing = True
             return False
-
-        print(f"Connected to {self.port}")
+        self._failing = False
+        log.info("Connected to %s", self.port)
         return True
 
-
     def read(self) -> list[int] | None:
-        while not self.connected:
-            if not self._running:
+        if not self.connected:
+            if not self._running or time.monotonic() < self._next_retry:
+                self._wait(0.2)
                 return None
-            if self.connect():
-                break
-            self._wait(self.retry_interval)
+            if not self.connect():
+                self._next_retry = time.monotonic() + self.retry_interval
+                return None
 
-        conn = self.connection
+        conn = self.conn
         if conn is None:
             return None
-
         try:
             line = conn.readline()
         except serial.SerialException as e:
-            print(f"Lost connection to {self.port}: {e}")
+            log.warning("Lost connection to %s: %s", self.port, e)
             self.close()
             return None
         return parse_line(line, self.expected_count)
@@ -70,15 +84,14 @@ class SerialReader:
         self._running = False
         self.close()
 
-
     def close(self) -> None:
-        if self.connection is None:
+        if self.conn is None:
             return
         try:
-            self.connection.close()
-        except serial.SerialException as e:
+            self.conn.close()
+        except serial.SerialException:
             pass
-        self.connection = None
+        self.conn = None
 
     def _wait(self, seconds: float) -> None:
         end = time.monotonic() + seconds
@@ -93,12 +106,11 @@ class SerialReader:
 
 
 if __name__ == "__main__":
-    # Testlauf: python -m mixer.serial_reader  (Strg+C zum Beenden)
-    with SerialReader("COM7", 115200, expected_count=4) as reader:
+    with SerialReader("COM5", 115200, expected_count=4) as reader:
         try:
             while True:
                 values = reader.read()
                 if values is not None:
                     print(values)
         except KeyboardInterrupt:
-            print("\nBeendet")
+            print("\nStopped")

@@ -1,6 +1,9 @@
 import threading
 import time
 import soco
+import logging
+
+log = logging.getLogger(__name__)
 
 PICKUP_TOLERANCE = 1
 
@@ -85,12 +88,12 @@ class SonosController:
         try:
             speaker = self._find_speaker()
             if speaker is None:
-                print(f"Sonos: '{self.room}' not found, new try in {self.retry_interval:.0f} s")
+                log.debug("Sonos '%s' not found, retrying in %.0f s", self.room, self.retry_interval)
                 return None
-            print(f"Sonos: connected with '{speaker.player_name}'")
+            log.info("Sonos: connected to '%s'", speaker.player_name)
             return speaker
         except Exception as e:
-            print(f"Sonos: search failed ({e!r})")
+            log.warning("Sonos: search failed (%r)", e)
             return None
 
     def _check_spotify(self, speaker: soco.SoCo) -> bool:
@@ -168,7 +171,7 @@ class SonosController:
                     self._poll(speaker)
                     next_poll = now + self.poll_interval
             except Exception as e:
-                print(f"Sonos: Error ({e!r}) – retry search of speaker")
+                log.warning("Sonos: error (%r) – searching for speaker again", e)
                 self._reset_connection()
                 continue
 
